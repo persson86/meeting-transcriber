@@ -29,3 +29,6 @@ tests/fixtures/
 # Transcrições
 transcriptions/
 *.transcript.txt
+
+# Alvos de release desta máquina
+RELEASE.local.md

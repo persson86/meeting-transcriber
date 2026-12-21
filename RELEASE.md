@@ -1,0 +1,16 @@
+# Receita de release — Meeting Transcriber
+
+Segue a operação RELEASE do harness Thinker (`harness/operations/release.md`). Repositório público: paths desta máquina ficam em `RELEASE.local.md`, ignorado pelo git.
+
+- **Versão do app:** `MeetingTranscriber/Resources/Info.plist`. `CFBundleShortVersionString` sobe o último número a cada release (`2.3.0` → `2.3.1`); minor e major só a pedido. `CFBundleVersion` (inteiro) sobe +1 na mesma release.
+- **Versão do pipeline:** `PIPELINE_VERSION` em `transcribe_meeting.py`, só quando o pipeline muda; manter o formato `PIPELINE_VERSION = "X.Y.Z"`, que o app lê por regex. Sair de 0.10.x exige mudar `PipelineGuard` em `SessionRecord.swift` e seus testes.
+- **Docs:** o README é o changelog. Nova seção no topo, `## What's New in X.Y.Z`, com frase de abertura em negrito e bullets; bloco `**Pipeline 0.10.x**` quando o pipeline mudar; fechar com o que não foi validado. Atualizar a lista de alvos do Makefile ou "Updating to the Latest Version" quando mudarem. `docs/` é privado e ignorado: nada de lá entra no commit.
+- **Testes:** `make test` (Python + Swift; é o mesmo gate do CI). Antes do commit, `make verify-release` (testes + build assinado).
+- **Gate de aceitação antes da tag:** teste real, com o app instalado do commit da release. Cortar ~90 s de uma sessão em `~/Library/Application Support/MeetingTranscriber/Sessions/<id>/`, aplicando `sysOffsetMs`, e rodar o pipeline com as flags novas fora de horário de reunião; quando a captura mudar, gravar ~90 s com microfone e áudio do sistema. Conferir as duas faixas, integridade não degradada, `.md` e `.jsonl` na pasta de saída. Teste verde não substitui esse passo. Se o corte depender do usuário, parar e pedir.
+- **Commit:** só os caminhos revisados, na `main`. Mensagem `type(scope): descrição (X.Y.Z)`, com `, pipeline 0.10.N` quando subir o pipeline; corpo em bullets curtos e trailer `Co-Authored-By`.
+- **Tag:** `git tag -a vX.Y.Z -m "X.Y.Z: <resumo em inglês>"`.
+- **Remoto:** `origin` (`persson86/meeting-transcriber`), branch `main`. O CI roda `make test` a cada push.
+- **Reinstalar:** confirmar que não há captura em andamento e fechar o app (o install recusa com o app aberto; `ALLOW_RUNNING_INSTALL=1` só com captura parada confirmada). Depois `make install` no checkout principal listado em `RELEASE.local.md`, com `main` na tag. O app instalado em `~/Applications/MeetingTranscriber.app` executa o `transcribe_meeting.py` desse checkout, então o checkout precisa ficar na `main` da release. O install faz backup dos manifests em `~/Library/Application Support/MeetingTranscriber/Backups/`.
+- **Verificar:** `defaults read ~/Applications/MeetingTranscriber.app/Contents/Info.plist CFBundleShortVersionString` mostra a versão nova; o app abre e mostra a versão no menu; `codesign -dv` sem erro, assinado com "MeetingTranscriber Dev Signing" (senão as permissões de TCC se perdem).
+- **Voltar:** fechar o app, `git checkout vANTERIOR` no checkout principal, `make install`, conferir a versão e voltar à `main` só depois de reinstalar a versão boa. App e pipeline precisam estar na mesma tag. Downgrade reescreve manifests sem os campos novos; o backup do install permite restaurar.
+- **Worktrees:** `meeting-transcriber-wt-*` são worktrees de branches de trabalho; não publicam nem instalam.
